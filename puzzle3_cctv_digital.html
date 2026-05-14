@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HARTWELL GALLERY — CCTV ARCHIVE RECOVERY</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --green: #00ff88;
+    --green-dim: #00cc66;
+    --green-dark: #003322;
+    --amber: #ffb300;
+    --red: #ff3344;
+    --bg: #050d08;
+    --panel: #0a1a10;
+    --border: #1a4428;
+    --text: #a0d4b0;
+    --text-dim: #4a7a5a;
+  }
+
+  body {
+    font-family: 'Share Tech Mono', monospace;
+    background: var(--bg);
+    color: var(--green);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 0, 0, 0.08) 2px,
+      rgba(0, 0, 0, 0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  .header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--green);
+  }
+
+  .header-status {
+    font-size: 11px;
+    color: var(--amber);
+    letter-spacing: 0.1em;
+    animation: blink 1.8s step-end infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .status-bar {
+    background: #010804;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 24px;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    display: flex;
+    gap: 30px;
+    flex-wrap: wrap;
+  }
+
+  .status-bar span { color: var(--green-dim); }
+
+  .main {
+    padding: 20px 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  /* Corruption glitch box */
+  .corruption-notice {
+    border: 1px solid var(--amber);
+    background: #1a1000;
+    padding: 10px 16px;
+    font-size: 11px;
+    color: var(--amber);
+    letter-spacing: 0.08em;
+    margin-bottom: 20px;
+    line-height: 1.7;
+  }
+
+  .corruption-notice strong { color: #ffd060; }
+
+  /* Floor plan display */
+  .floorplan-section {
+    margin-bottom: 24px;
+  }
+
+  .section-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 4px;
+  }
+
+  .floorplan-container {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* The actual floor plan SVG is below — labels are scrambled */
+
+  /* Visitor log table */
+  .log-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-bottom: 20px;
+  }
+
+  .log-table th {
+    background: var(--green-dark);
+    color: var(--green);
+    padding: 8px 12px;
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+  }
+
+  .log-table td {
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: top;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .log-table tr:hover td { background: #0a1a10; }
+
+  .log-table .highlight td {
+    color: var(--green);
+    background: #061208;
+  }
+
+  .timestamp {
+    color: var(--green-dim);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+
+  .room-code {
+    display: inline-block;
+    background: var(--green-dark);
+    color: var(--green);
+    padding: 1px 6px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    border: 1px solid var(--green-dim);
+  }
+
+  .corrupted-text {
+    color: var(--text-dim);
+    font-size: 10px;
+    font-style: italic;
+  }
+
+  /* Metadata panel */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .meta-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+  }
+
+  .meta-card .label {
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  .meta-card .value {
+    font-size: 13px;
+    color: var(--green);
+    line-height: 1.5;
+  }
+
+  .meta-card .value.corrupted {
+    color: var(--text-dim);
+    font-size: 11px;
+  }
+
+  /* Puzzle instruction */
+  .puzzle-instruction {
+    background: #030d06;
+    border: 1px dashed var(--green-dim);
+    padding: 14px 18px;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text);
+    margin-bottom: 20px;
+  }
+
+  .puzzle-instruction strong { color: var(--green); }
+
+  /* Answer section */
+  .answer-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 18px 20px;
+    margin-top: 10px;
+  }
+
+  .answer-section .label {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .answer-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .answer-field input {
+    background: var(--bg);
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    padding: 6px 10px;
+    width: 260px;
+    outline: none;
+  }
+
+  .answer-field input:focus { border-color: var(--green); box-shadow: 0 0 4px var(--green-dim); }
+
+  .submit-btn {
+    background: var(--green-dark);
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    padding: 8px 18px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: background 0.15s;
+  }
+
+  .submit-btn:hover { background: #0a2e18; }
+
+  .result-msg { font-size: 12px; margin-top: 10px; min-height: 20px; letter-spacing: 0.06em; }
+  .result-msg.correct { color: var(--green); }
+  .result-msg.wrong { color: var(--red); }
+
+  .glitch {
+    animation: glitch 4s infinite;
+  }
+
+  @keyframes glitch {
+    0%,95%,100% { transform: none; filter: none; }
+    96% { transform: translateX(2px); filter: hue-rotate(90deg); }
+    97% { transform: translateX(-1px) skewX(2deg); }
+    98% { transform: none; filter: hue-rotate(0); }
+  }
+
+  /* Floor plan SVG styling */
+  .room-label { font-family: 'Share Tech Mono', monospace; font-size: 9px; fill: #4a7a5a; }
+  .room-label.active { fill: #00ff88; }
+  .room-rect { fill: #0a1a10; stroke: #1a4428; stroke-width: 1; }
+  .room-rect.target { fill: #061208; stroke: #00cc66; stroke-width: 1.5; }
+
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title glitch">HARTWELL GALLERY — CCTV ARCHIVE RECOVERY SYSTEM v2.1</div>
+  <div class="header-status">⚠ FILE CORRUPTION DETECTED — PARTIAL RECOVERY MODE</div>
+</div>
+
+<div class="status-bar">
+  <div>NODE: <span>HG-CCTV-04</span></div>
+  <div>ARCHIVE DATE: <span>THU 12TH — 20:00–04:00</span></div>
+  <div>RECOVERY: <span>63%</span></div>
+  <div>METADATA: <span>INTACT</span></div>
+  <div>LABELS: <span>CORRUPTED</span></div>
+</div>
+
+<div class="main">
+
+  <div class="corruption-notice">
+    <strong>RECOVERY NOTE:</strong> Camera footage is unrecoverable. Floor plan room labels were corrupted during the breach — they cannot be trusted. However, <strong>visitor log timestamps and metadata are intact</strong>. Use the intact timestamp data to answer the puzzle below.
+  </div>
+
+  <div class="puzzle-instruction">
+    <strong>Your task:</strong> You have decoded a meeting location from Puzzle 2 (a room name). Find that room in the visitor log below. Cross-reference who was logged in that room during the critical window: <strong>21:00 to 23:30</strong>. One visitor appears who should not be there. That person is the accomplice.
+    <br><br>
+    <strong>Hint:</strong> Most of the entries make sense given the visitor's stated reason. One does not — their stated reason is inconsistent with the room they were found in, and their access badge was never registered on entry. That's your person.
+  </div>
+
+  <div class="section-label">Gallery floor plan — room labels corrupted</div>
+
+  <div class="floorplan-container" style="margin-bottom:20px;">
+    <svg width="100%" viewBox="0 0 660 280" style="display:block;">
+      <!-- Ground floor plan — labels scrambled/corrupted -->
+      <!-- Main hall -->
+      <rect class="room-rect" x="10" y="10" width="180" height="120" rx="2"/>
+      <text class="room-label" x="100" y="55">▒▒▒▒ ▒▒▒▒</text>
+      <text class="room-label" x="100" y="70" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM A</text>
+
+      <!-- East wing -->
+      <rect class="room-rect target" x="200" y="10" width="140" height="120" rx="2"/>
+      <text class="room-label active" x="270" y="55" text-anchor="middle">▒▒▒▒▒▒</text>
+      <text class="room-label active" x="270" y="70" text-anchor="middle" style="font-size:8px;">ROOM B</text>
+      <text style="font-family: Share Tech Mono, monospace; font-size:7px; fill:#00cc66;" x="270" y="90" text-anchor="middle">[ METADATA INTACT ]</text>
+
+      <!-- Storage -->
+      <rect class="room-rect" x="350" y="10" width="100" height="60" rx="2"/>
+      <text class="room-label" x="400" y="40" text-anchor="middle">▒▒▒▒▒▒▒</text>
+      <text class="room-label" x="400" y="52" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM C</text>
+
+      <!-- Loading bay -->
+      <rect class="room-rect" x="460" y="10" width="190" height="80" rx="2"/>
+      <text class="room-label" x="555" y="45" text-anchor="middle">▒▒▒▒▒▒▒ ▒▒▒</text>
+      <text class="room-label" x="555" y="58" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM D</text>
+
+      <!-- Stairwell -->
+      <rect class="room-rect" x="350" y="80" width="100" height="50" rx="2"/>
+      <text class="room-label" x="400" y="108" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM E</text>
+
+      <!-- East corridor -->
+      <rect class="room-rect" x="460" y="100" width="190" height="40" rx="2"/>
+      <text class="room-label" x="555" y="124" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM F (EAST CORRIDOR)</text>
+
+      <!-- Lower floor -->
+      <rect class="room-rect" x="10" y="150" width="120" height="110" rx="2"/>
+      <text class="room-label" x="70" y="205" text-anchor="middle">▒▒▒▒▒▒▒▒</text>
+      <text class="room-label" x="70" y="218" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM G</text>
+
+      <rect class="room-rect" x="140" y="150" width="200" height="110" rx="2"/>
+      <text class="room-label" x="240" y="205" text-anchor="middle">▒▒▒▒ ▒▒▒▒</text>
+      <text class="room-label" x="240" y="218" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM H</text>
+
+      <rect class="room-rect" x="350" y="150" width="150" height="110" rx="2"/>
+      <text class="room-label" x="425" y="205" text-anchor="middle">▒▒▒▒ ▒▒▒</text>
+      <text class="room-label" x="425" y="218" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM I (VENT ACCESS)</text>
+
+      <rect class="room-rect" x="510" y="150" width="140" height="110" rx="2"/>
+      <text class="room-label" x="580" y="205" text-anchor="middle">▒▒▒▒▒▒</text>
+      <text class="room-label" x="580" y="218" text-anchor="middle" style="font-size:8px; fill:#1a4428;">ROOM J</text>
+
+      <!-- Compass + legend -->
+      <text style="font-family: Share Tech Mono, monospace; font-size:9px; fill:#4a7a5a;" x="10" y="275">[ ROOM B = TARGET ROOM — METADATA INTACT ]</text>
+      <text style="font-family: Share Tech Mono, monospace; font-size:9px; fill:#00cc66;" x="400" y="275">▒ = LABEL CORRUPTED</text>
+    </svg>
+  </div>
+
+  <div class="section-label">Visitor log — Thursday 12th night — metadata extracted</div>
+
+  <table class="log-table">
+    <tr>
+      <th>Time in</th>
+      <th>Time out</th>
+      <th>Visitor name</th>
+      <th>Room accessed</th>
+      <th>Stated reason</th>
+      <th>Badge registered?</th>
+    </tr>
+    <tr>
+      <td><span class="timestamp">19:42</span></td>
+      <td><span class="timestamp">20:15</span></td>
+      <td>W. Okafor</td>
+      <td><span class="room-code">ROOM A</span></td>
+      <td>Collection viewing — private booking</td>
+      <td style="color: var(--green-dim);">YES</td>
+    </tr>
+    <tr>
+      <td><span class="timestamp">20:30</span></td>
+      <td><span class="timestamp">20:58</span></td>
+      <td>T. Bright</td>
+      <td><span class="room-code">ROOM D</span></td>
+      <td>Delivery — approved manifest #118</td>
+      <td style="color: var(--green-dim);">YES</td>
+    </tr>
+    <tr>
+      <td><span class="timestamp">21:05</span></td>
+      <td><span class="timestamp">21:44</span></td>
+      <td>S. Pallister</td>
+      <td><span class="room-code">ROOM H</span></td>
+      <td>Board member — late access pass</td>
+      <td style="color: var(--green-dim);">YES</td>
+    </tr>
+    <tr class="highlight">
+      <td><span class="timestamp">21:18</span></td>
+      <td><span class="timestamp">23:02</span></td>
+      <td><strong>R. VOSS</strong></td>
+      <td><span class="room-code" style="border-color: var(--green); color: var(--green);">ROOM B</span></td>
+      <td>Catering staff — end of event clean-up</td>
+      <td style="color: var(--red);">NO — badge never scanned</td>
+    </tr>
+    <tr>
+      <td><span class="timestamp">22:10</span></td>
+      <td><span class="timestamp">22:35</span></td>
+      <td>M. Lindqvist</td>
+      <td><span class="room-code">ROOM E</span></td>
+      <td>Maintenance — scheduled HVAC check</td>
+      <td style="color: var(--green-dim);">YES</td>
+    </tr>
+    <tr>
+      <td><span class="timestamp">22:55</span></td>
+      <td><span class="timestamp">23:40</span></td>
+      <td>O. Straka</td>
+      <td><span class="room-code">ROOM G</span></td>
+      <td>Security contractor — alarm test</td>
+      <td style="color: var(--green-dim);">YES</td>
+    </tr>
+    <tr>
+      <td><span class="timestamp">23:15</span></td>
+      <td><span class="timestamp">23:28</span></td>
+      <td>P. Vasic</td>
+      <td><span class="room-code">ROOM A</span></td>
+      <td>Curator — forgot personal item</td>
+      <td style="color: var(--green-dim);">YES</td>
+    </tr>
+    <tr>
+      <td><span class="timestamp">01:04</span></td>
+      <td><span class="timestamp">01:30</span></td>
+      <td>T. Bright</td>
+      <td><span class="room-code">ROOM D</span></td>
+      <td>Second delivery run — manifest #119</td>
+      <td style="color: var(--green-dim);">YES</td>
+    </tr>
+  </table>
+
+  <div class="meta-grid">
+    <div class="meta-card">
+      <div class="label">Target room — confirmed name</div>
+      <div class="value">ROOM B = <strong>THE CONSERVATION STUDIO</strong></div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Why R. Voss is suspicious</div>
+      <div class="value" style="font-size:12px; color: var(--text);">Catering staff have no reason to access the Conservation Studio. No event was scheduled there. Badge was never registered. Stayed for 1h 44m.</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Critical window</div>
+      <div class="value">21:00 – 23:30</div>
+    </div>
+    <div class="meta-card">
+      <div class="label">Painting last confirmed location</div>
+      <div class="value">Conservation Studio — logged 17:00</div>
+    </div>
+  </div>
+
+  <div class="answer-section">
+    <div class="label">Submit answer — Puzzle 3</div>
+    <div class="answer-field">
+      <span>Accomplice name:</span>
+      <input type="text" id="answer-input" placeholder="Enter surname..." autocomplete="off" spellcheck="false">
+      <button class="submit-btn" onclick="checkAnswer()">CONFIRM</button>
+    </div>
+    <div class="result-msg" id="result"></div>
+    <div style="font-size:10px; color: var(--text-dim); margin-top:12px; line-height:1.6;">
+      → This name (the accomplice) is one third of the final code. Write it down.<br>
+      → Proceed to Puzzle 4.
+    </div>
+  </div>
+
+</div>
+
+<script>
+function checkAnswer() {
+  const input = document.getElementById('answer-input').value.trim().toUpperCase();
+  const result = document.getElementById('result');
+  if (input === 'VOSS' || input === 'R. VOSS' || input === 'R VOSS') {
+    result.className = 'result-msg correct';
+    result.textContent = '✓ CONFIRMED — R. VOSS identified as accomplice. Record this name.';
+  } else {
+    result.className = 'result-msg wrong';
+    result.textContent = '✗ NOT CONFIRMED — check the visitor log again. Focus on Room B.';
+  }
+}
+document.getElementById('answer-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') checkAnswer();
+});
+</script>
+
+</body>
+</html>
